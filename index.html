@@ -985,6 +985,62 @@
             .liga-esconde-mobile { display: none; }
         }
 
+        /* ============================================================
+           SEÇÕES DA PÁGINA (Rodadas, Grupo, Jogadores, Convocação, Temporadas)
+           ============================================================ */
+        .liga-status {
+            color: var(--texto-suave, #6b6480);
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin: -16px auto 18px;
+            max-width: 1000px;
+        }
+        .liga-status b { color: var(--dark); }
+
+        .liga-secoes {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            max-width: 1000px;
+            margin: 0 auto 30px;
+            padding: 5px;
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 0 0 1px var(--borda, #e6e1ee), 0 2px 8px rgba(17, 3, 44, 0.05);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .liga-secoes::-webkit-scrollbar { display: none; }
+
+        .liga-secao-btn {
+            flex: 1 0 auto;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--texto-suave, #6b6480);
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .liga-secao-btn:hover { color: var(--dark); background: rgba(17, 3, 44, 0.05); }
+        .liga-secao-btn.active { background: var(--dark); color: var(--primary); }
+        .liga-secao-btn[hidden] { display: none; }
+
+        .liga-painel { display: none; }
+        .liga-painel.active { display: block; }
+        .liga-painel > div > .liga-bloco-titulo:first-child { margin-top: 0; }
+
+        @media (max-width: 768px) {
+            .liga-status { margin-top: -8px; font-size: 0.85rem; }
+            /* No celular as seções quebram em duas linhas (nada escondido de lado) */
+            .liga-secoes { flex-wrap: wrap; overflow: visible; margin-bottom: 22px; }
+            .liga-secao-btn { padding: 9px 12px; font-size: 0.82rem; }
+        }
+
         .nav-curto { display: none; }
 
         /* No celular o menu vira hambúrguer (menu.js do controle-cla) */
@@ -1019,8 +1075,8 @@
     <script src="https://clashcitybr.github.io/controle-cla/menu.js?v=2"></script>
 
     <header class="hero">
-        <h1>Convocação CWL</h1>
-        <p>Abaixo, confira a escalação tática da nossa elite para as batalhas.</p>
+        <h1>Liga CWL</h1>
+        <p>Rodadas, grupo e convocação de cada clã da família.</p>
     </header>
 
     <main class="convocacao-section">
@@ -1031,35 +1087,54 @@
             <button class="tab-btn" onclick="mostrarLista(event, 'parceiro')">TOP 1 BR</button>
         </div>
 
-        <!-- GUERRAS DA LIGA: placar da rodada, resultados, classificação e desempenho -->
-        <section id="guerras-liga" class="liga-guerras">
-            <h2>Guerras da Liga</h2>
-            <div id="ligaConteudo">
-                <p class="liga-vazio">Carregando guerras da liga...</p>
+        <!-- Situação do clã escolhido na liga (temporada, rodada, horário da atualização) -->
+        <p class="liga-status" id="ligaStatus">Carregando a liga...</p>
+
+        <!-- Seções da página: uma de cada vez -->
+        <div class="liga-secoes" id="ligaSecoes" role="tablist">
+            <button type="button" class="liga-secao-btn" data-secao="rodadas" data-so-liga>Rodadas</button>
+            <button type="button" class="liga-secao-btn" data-secao="grupo" data-so-liga>Grupo</button>
+            <button type="button" class="liga-secao-btn" data-secao="jogadores" data-so-liga>Jogadores</button>
+            <button type="button" class="liga-secao-btn" data-secao="convocacao">Convocação</button>
+            <button type="button" class="liga-secao-btn" data-secao="historico">Temporadas anteriores</button>
+        </div>
+
+        <!-- RODADAS: placar da rodada, Raio-X do adversário e todas as rodadas -->
+        <section id="secao-rodadas" class="liga-guerras liga-painel">
+            <div id="ligaRodadas"><p class="liga-vazio">Carregando guerras da liga...</p></div>
+        </section>
+
+        <!-- GRUPO: classificação e Raio-X do grupo -->
+        <section id="secao-grupo" class="liga-guerras liga-painel">
+            <div id="ligaGrupo"></div>
+        </section>
+
+        <!-- JOGADORES: desempenho de cada um na liga -->
+        <section id="secao-jogadores" class="liga-guerras liga-painel">
+            <div id="ligaJogadores"></div>
+        </section>
+
+        <!-- CONVOCAÇÃO: nossas listas -->
+        <section id="secao-convocacao" class="liga-painel">
+            <p class="tamanho-info" id="tamanhoInfo"></p>
+            <div id="containerListas" class="lista-nomes">
+                <p style="text-align:center;opacity:0.6;">Carregando convocação...</p>
+            </div>
+
+            <div class="info-pos-lista">
+                <p class="msg-alerta">Atenção Guerreiro!</p>
+                <p style="margin-bottom: 20px; font-weight: 600;">Se o seu nome está na lista acima, apresente-se
+                    imediatamente ao seu clã designado.</p>
+                <div id="containerLink"></div>
             </div>
         </section>
 
         <!-- TEMPORADAS ANTERIORES (guardadas pelo backend a cada liga) -->
-        <section id="historico-liga" class="liga-guerras">
-            <h2>Temporadas anteriores</h2>
+        <section id="secao-historico" class="liga-guerras liga-painel">
             <div id="historicoLigaConteudo">
                 <p class="liga-vazio">Carregando temporadas...</p>
             </div>
         </section>
-
-        <h2>Nossas Listas</h2>
-
-        <p class="tamanho-info" id="tamanhoInfo"></p>
-        <div id="containerListas" class="lista-nomes">
-            <p style="text-align:center;opacity:0.6;">Carregando convocação...</p>
-        </div>
-
-        <div class="info-pos-lista">
-            <p class="msg-alerta">Atenção Guerreiro!</p>
-            <p style="margin-bottom: 20px; font-weight: 600;">Se o seu nome está na lista acima, apresente-se
-                imediatamente ao seu clã designado.</p>
-            <div id="containerLink"></div>
-        </div>
     </main>
 
     <!-- MODAL DE PERFIL -->
@@ -1231,6 +1306,13 @@
         // CARREGAR CONVOCAÇÃO PÚBLICA
         // ============================================================
         async function mostrarLista(e, cla) {
+            if (cla !== claAtivo) {
+                // Outro clã: não deixa os dados do anterior na tela enquanto carrega
+                document.getElementById('ligaStatus').textContent = 'Carregando a liga...';
+                document.getElementById('ligaRodadas').innerHTML = '<p class="liga-vazio">Carregando guerras da liga...</p>';
+                document.getElementById('ligaGrupo').innerHTML = '';
+                document.getElementById('ligaJogadores').innerHTML = '';
+            }
             claAtivo = cla;
             rxRodadaEscolhida = null;
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1243,6 +1325,7 @@
 
             container.innerHTML = '<p style="text-align:center;opacity:0.6;">Carregando...</p>';
 
+            aplicarSecao();
             carregarGuerrasLiga(cla);
 
             try {
@@ -1544,9 +1627,46 @@
                 <p class="liga-atualizado" style="margin-top:6px;">CV19 · 18 e CV médio: elenco inscrito na liga · 3★ ataque: ataques que derrubaram a base · 3★ sofrido: bases do clã que caíram</p>`;
         }
 
+        // ============================================================
+        // SEÇÕES DA PÁGINA
+        // ============================================================
+        // Rodadas, Grupo e Jogadores só aparecem quando o clã está em liga.
+        // Sem escolha do usuário: abre em Rodadas durante a liga e em Convocação fora dela.
+        const SECOES = ['rodadas', 'grupo', 'jogadores', 'convocacao', 'historico'];
+        let secaoEscolhida = SECOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : null;
+        const ligaAtivaPorCla = {};                      // cla -> true/false (undefined = carregando)
+
+        function aplicarSecao() {
+            const ligaAtiva = ligaAtivaPorCla[claAtivo];
+            const disponiveis = ligaAtiva === false ? ['convocacao', 'historico'] : SECOES;
+            let secao = secaoEscolhida && disponiveis.includes(secaoEscolhida)
+                ? secaoEscolhida
+                : (ligaAtiva === false ? 'convocacao' : 'rodadas');
+
+            document.querySelectorAll('.liga-secao-btn').forEach(b => {
+                b.hidden = !disponiveis.includes(b.dataset.secao);
+                const ativa = b.dataset.secao === secao;
+                b.classList.toggle('active', ativa);
+                b.setAttribute('aria-selected', ativa);
+            });
+            SECOES.forEach(id => document.getElementById(`secao-${id}`)
+                ?.classList.toggle('active', id === secao));
+        }
+
+        document.getElementById('ligaSecoes').addEventListener('click', e => {
+            const b = e.target.closest('[data-secao]'); if (!b) return;
+            secaoEscolhida = b.dataset.secao;
+            history.replaceState(null, '', `#${secaoEscolhida}`);
+            aplicarSecao();
+            b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        });
+
         async function carregarGuerrasLiga(cla) {
-            const alvo = document.getElementById('ligaConteudo');
-            if (!alvo) return;
+            const status = document.getElementById('ligaStatus');
+            const alvoRodadas = document.getElementById('ligaRodadas');
+            const alvoGrupo = document.getElementById('ligaGrupo');
+            const alvoJogadores = document.getElementById('ligaJogadores');
+            if (!alvoRodadas) return;
 
             try {
                 const resp = await fetch(`${BACKEND_URL}/liga/guerras/${cla}`, { headers: HEADERS });
@@ -1560,11 +1680,14 @@
                 carregarHistoricoLiga(cla);
 
                 if (!liga.emLiga) {
-                    alvo.innerHTML = liga.privado
-                        ? `<p class="liga-vazio">O histórico de guerra do ${nomesCla[cla]} está privado no jogo, então não dá para mostrar as guerras da liga.</p>`
-                        : `<p class="liga-vazio">O ${nomesCla[cla]} não está em Liga no momento. Os resultados aparecem aqui assim que a próxima começar.</p>`;
+                    ligaAtivaPorCla[cla] = false;
+                    status.textContent = liga.privado
+                        ? `O histórico de guerra do ${nomesCla[cla]} está privado no jogo, então não dá para mostrar as guerras da liga.`
+                        : `O ${nomesCla[cla]} não está em Liga no momento. Os resultados aparecem aqui assim que a próxima começar.`;
+                    aplicarSecao();
                     return;
                 }
+                ligaAtivaPorCla[cla] = true;
 
                 const [ano, mes] = (liga.temporada || '').split('-');
                 const temporadaTxt = mes ? `${nomesMesesLiga[parseInt(mes, 10) - 1]} ${ano}` : '';
@@ -1573,19 +1696,24 @@
                     : `Temporada ${temporadaTxt}${liga.rodadaAtual ? ` · Rodada ${liga.rodadaAtual} de ${liga.totalRodadas}` : ''}`;
                 const hora = new Date(liga.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-                alvo.innerHTML = `
-                    <p class="liga-sub">${sub}</p>
+                status.innerHTML = `<b>${sub}</b> · atualizado às ${hora}`;
+
+                alvoRodadas.innerHTML = `
                     ${htmlPlacarAtual(liga)}
                     <div id="raioXWrap">${htmlRaioX(liga)}</div>
-                    <h3 class="liga-bloco-titulo">Rodadas</h3>
+                    <h3 class="liga-bloco-titulo">Todas as rodadas</h3>
                     <div class="liga-rodadas">${htmlRodadas(liga)}</div>
+                    <p class="liga-atualizado">Os dados chegam com alguns minutos de atraso em relação ao jogo</p>`;
+
+                alvoGrupo.innerHTML = `
                     <h3 class="liga-bloco-titulo">Classificação do grupo</h3>
                     ${htmlClassificacao(liga)}
-                    ${htmlGrupoRaioX(liga)}
-                    ${htmlJogadores(liga)}
-                    <p class="liga-atualizado">Atualizado às ${hora} · os dados chegam com alguns minutos de atraso em relação ao jogo</p>`;
+                    ${htmlGrupoRaioX(liga)}`;
 
-                alvo.querySelectorAll('tr.clicavel').forEach(tr =>
+                alvoJogadores.innerHTML = htmlJogadores(liga)
+                    || '<p class="liga-vazio">Ninguém atacou ainda nesta liga. O desempenho de cada jogador aparece aqui depois da 1ª rodada.</p>';
+
+                alvoJogadores.querySelectorAll('tr.clicavel').forEach(tr =>
                     tr.addEventListener('click', () => abrirPerfil(tr.dataset.tag)));
 
                 // Trocar a rodada do Raio-X sem buscar tudo de novo
@@ -1596,11 +1724,19 @@
                     rxWrap.innerHTML = htmlRaioX(liga);
                 });
 
+                aplicarSecao();
+
             } catch (err) {
                 console.error('Guerras da liga indisponíveis:', err.message);
                 if (cla !== claAtivo) return;
                 carregarHistoricoLiga(cla);
-                alvo.innerHTML = '<p class="liga-vazio">Não foi possível carregar as guerras da liga agora. Tenta recarregar a página em instantes.</p>';
+                // Sem saber se tem liga: mantém as seções e avisa em Rodadas
+                status.textContent = 'Não foi possível carregar a liga agora. Tenta recarregar a página em instantes.';
+                const aviso = '<p class="liga-vazio">Não foi possível carregar as guerras da liga agora. Tenta recarregar a página em instantes.</p>';
+                alvoRodadas.innerHTML = aviso;
+                alvoGrupo.innerHTML = aviso;
+                alvoJogadores.innerHTML = aviso;
+                aplicarSecao();
             }
         }
 
