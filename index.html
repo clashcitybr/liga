@@ -540,7 +540,18 @@
         .membro-nome-admin {
             font-size: 0.85rem;
             flex: 1;
+            min-width: 0;
         }
+
+        /* Ficha de convocação: guerra ligada/desligada e ligas passadas */
+        .membro-ficha {
+            display: block;
+            font-size: 0.66rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        .ficha-in { color: #4ade80; font-weight: 700; }
+        .ficha-out { color: #f87171; font-weight: 700; }
 
         .membro-cv-admin {
             font-size: 0.7rem;
@@ -731,6 +742,14 @@
         .rx-ameaca span { flex-shrink: 0; color: #9a3412; font-weight: 700; font-size: 0.76rem; }
         .rx-resumo { font-size: 0.85rem; font-weight: 700; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f8f6fc; }
         tr.nosso .rx-forte { font-weight: 800; }
+        /* Bases duras: bases do adversário que ninguém derrubou com 3★ */
+        .rx-duras { margin-top: 10px; font-size: 0.75rem; }
+        .rx-duras > b { display: block; margin-bottom: 5px; }
+        .rx-duras-lista { display: flex; flex-wrap: wrap; gap: 5px; }
+        .rx-dura { background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 3px 9px; font-weight: 700; font-size: 0.72rem;
+              white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+        /* Defesa na tabela de jogadores */
+        .liga-defesa .ic { width: 0.95em; height: 0.95em; color: #16a34a; margin-left: 3px; vertical-align: -0.12em; }
 
         .liga-placar {
             background: linear-gradient(135deg, var(--secondary) 0%, var(--dark) 100%);
@@ -1493,14 +1512,17 @@
 
         function htmlJogadores(liga) {
             if (!liga.jogadores.length) return '';
+            // Ligas guardadas antes da defesa existir não têm o dado: aí a coluna não aparece
+            const temDefesa = liga.jogadores.some(j => 'defesas' in j);
             const linhas = liga.jogadores.map((j, i) => `
                 <tr class="clicavel" data-tag="${esc(j.tag)}">
                     <td class="liga-num liga-esconde-mobile">${i + 1}º</td>
                     <td class="liga-col-nome">${esc(j.nome)}</td>
                     <td class="liga-num">${j.estrelas}★</td>
-                    <td class="liga-num">${j.destruicao.toFixed(1)}%</td>
+                    <td class="liga-num ${temDefesa ? 'liga-esconde-mobile' : ''}">${j.destruicao.toFixed(1)}%</td>
                     <td class="liga-num">${j.ataques}/${j.guerras}</td>
                     <td class="liga-num ${j.faltas > 0 ? 'liga-falta' : ''}">${j.faltas}</td>
+                    ${temDefesa ? `<td class="liga-num liga-defesa" title="${j.defesas ? `Atacado em ${j.defesas} guerra(s)` : 'Ainda não foi atacado'}">${j.mediaSofrida == null ? '–' : `${String(j.mediaSofrida).replace('.', ',')}★`}${j.defesas > 0 && !j.triplasSofridas ? ic('escudo') : ''}</td>` : ''}
                 </tr>`).join('');
             return `
                 <h3 class="liga-bloco-titulo">Desempenho na liga</h3>
@@ -1508,11 +1530,13 @@
                     <table class="liga-tabela">
                         <thead><tr>
                             <th class="liga-num liga-esconde-mobile">#</th><th>Jogador</th><th class="liga-num">★</th>
-                            <th class="liga-num">Média %</th><th class="liga-num">Ataques</th><th class="liga-num">Faltas</th>
+                            <th class="liga-num ${temDefesa ? 'liga-esconde-mobile' : ''}">Média %</th><th class="liga-num">Ataques</th><th class="liga-num">Faltas</th>
+                            ${temDefesa ? '<th class="liga-num" title="Média de estrelas que a base tomou (menor é melhor)">Defesa</th>' : ''}
                         </tr></thead>
                         <tbody>${linhas}</tbody>
                     </table>
-                </div>`;
+                </div>
+                ${temDefesa ? `<p class="liga-atualizado" style="margin-top:6px;">Defesa: média de estrelas que a base tomou (menor é melhor) · ${ic('escudo')} ninguém fez 3★ nele</p>` : ''}`;
         }
 
         // ============================================================
@@ -1564,6 +1588,12 @@
                 ? `<div class="rx-ameacas">${a.destaques.map(d => `<div class="rx-ameaca"><b>${esc(d.nome)} · CV${d.cv}</b><span>${d.triplas}/${d.ataques} com 3★</span></div>`).join('')}</div>`
                 : '<p class="rx-legenda">Sem ataques registrados ainda.</p>';
 
+            // Bases deles que ninguém derrubou com 3★ nesta liga (até 3)
+            const duras = x.basesDuras?.length
+                ? `<div class="rx-duras"><b>${ic('escudo')} Ninguém derrubou ainda:</b><div class="rx-duras-lista">${x.basesDuras.map(d =>
+                    `<span class="rx-dura" title="${esc(d.nome)}: atacada em ${d.defesas} guerra(s), tomou ${String(d.mediaSofrida).replace('.', ',')}★ em média">#${d.posicao} ${esc(d.nome)} · CV${d.cv}</span>`).join('')}</div></div>`
+                : '';
+
             const dif = x.vantagemEles - x.vantagemNos;
             const resumo = dif > 0 ? `${ic('alerta')} Eles têm CV maior em ${x.vantagemEles} posições (nós em ${x.vantagemNos}). Atenção no espelho.`
                 : dif < 0 ? `${ic('tudo-ok')} Temos CV maior em ${x.vantagemNos} posições (eles em ${x.vantagemEles}).`
@@ -1587,6 +1617,7 @@
                             <h5>Espelho (nós × eles)</h5>
                             <div class="rx-espelho">${espelho}</div>
                             <p class="rx-legenda">Verde: nosso CV é maior · Vermelho: o deles é maior</p>
+                            ${duras}
                         </div>
                         <div class="rx-bloco">
                             <h5>Como eles estão na liga</h5>
@@ -1890,6 +1921,7 @@
 
         await carregarTodosMembros();
         await carregarConvocacoesAdmin();
+        carregarFicha();
     } catch (e) {
         document.getElementById('loginErro').style.display = 'block';
     }
@@ -1917,6 +1949,41 @@
         console.error("Erro ao carregar membros:", e);
     }
 }
+
+        // Ficha de convocação: guerra ligada/desligada no jogo e como foi nas ligas guardadas
+        let fichaAdmin = {};
+        async function carregarFicha() {
+            try {
+                const resp = await fetch(`${BACKEND_URL}/liga/ficha`, {
+                    method: 'POST',
+                    headers: { ...HEADERS, 'Content-Type': 'application/json', 'x-admin-key': adminSenha },
+                    body: JSON.stringify({ tags: membrosAdmin.map(m => m.tag) })
+                });
+                if (!resp.ok) return;
+                fichaAdmin = await resp.json();
+                renderizarListasAdmin();
+            } catch (e) {
+                console.error("Ficha de convocação indisponível:", e);
+            }
+        }
+
+        function htmlFicha(tag) {
+            const f = fichaAdmin[tag];
+            if (!f) return '';
+            const partes = [];
+            if (f.guerra === 'in') partes.push('<span class="ficha-in">● guerra ligada</span>');
+            else if (f.guerra === 'out') partes.push('<span class="ficha-out">● guerra desligada</span>');
+            const l = f.ligas;
+            if (l && l.ataques) {
+                partes.push(`liga: ${String(l.mediaEstrelas).replace('.', ',')}★${l.taxaTripla != null ? ` · ${l.taxaTripla}% 3★` : ''} em ${l.ataques} ataque(s)`);
+                if (l.faltas) partes.push(`${l.faltas} falta(s)`);
+            } else if (l) {
+                partes.push(`liga: ${l.faltas} falta(s), sem ataque`);
+            } else {
+                partes.push('sem liga guardada');
+            }
+            return `<span class="membro-ficha">${partes.join(' · ')}</span>`;
+        }
 
         function filtrarAdmin(cla, termo) {
             const t = termo.trim().toLowerCase();
@@ -1954,7 +2021,7 @@
                     return `
             <div class="membro-admin-item ${selecionado ? 'selecionado' : ''}" data-nome="${esc(m.nome).toLowerCase()}" onclick="toggleMembro('${cla}', '${m.tag}', this)">
                 <div class="membro-check">${selecionado ? '✓' : ''}</div>
-                <span class="membro-nome-admin">${esc(m.nome)}</span>
+                <span class="membro-nome-admin">${esc(m.nome)}${htmlFicha(m.tag)}</span>
                 ${m.cla ? `<span class="membro-cla-admin">${m.cla === 'fora' ? 'saiu' : m.cla}</span>` : ''}
                 <span class="membro-cv-admin">CV ${m.cv}</span>
             </div>`;
