@@ -531,6 +531,34 @@
             border: 1px solid rgba(249, 210, 70, 0.3);
         }
 
+        /* Já está na lista de outro clã: não dá pra marcar aqui */
+        .membro-admin-item.ocupado { cursor: not-allowed; }
+        .membro-admin-item.ocupado:hover { background: none; }
+        .membro-admin-item.ocupado > :not(.membro-ocupado) { opacity: 0.4; }
+        .membro-ocupado {
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: #fca5a5;
+            border: 1px solid rgba(248, 113, 113, 0.5);
+            border-radius: 999px;
+            padding: 1px 7px;
+            white-space: nowrap;
+        }
+
+        .btn-lista-anterior {
+            width: 100%;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            border: 1px dashed rgba(249, 210, 70, 0.6);
+            background: none;
+            color: #f9d246;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 0.78rem;
+            cursor: pointer;
+        }
+
         .membro-check {
             width: 18px;
             height: 18px;
@@ -1028,6 +1056,9 @@
         }
         .liga-status b { color: var(--dark); }
 
+        .convocacao-aviso { grid-column: 1 / -1; max-width: 640px; margin: 0 auto; }
+        .convocacao-aviso b { display: block; color: var(--dark); font-size: 1.15rem; margin-bottom: 6px; }
+
         .liga-secoes {
             display: flex;
             justify-content: center;
@@ -1153,7 +1184,7 @@
                 <p style="text-align:center;opacity:0.6;">Carregando convocação...</p>
             </div>
 
-            <div class="info-pos-lista">
+            <div class="info-pos-lista" id="infoPosLista" hidden>
                 <p class="msg-alerta">Atenção Guerreiro!</p>
                 <p style="margin-bottom: 20px; font-weight: 600;">Se o seu nome está na lista acima, apresente-se
                     imediatamente ao seu clã designado.</p>
@@ -1243,6 +1274,7 @@
                 </select>
                 <p class="contador-admin">Selecionados: <span id="count-principal">0</span></p>
                 <input type="search" class="busca-admin" placeholder="Buscar membro..." oninput="filtrarAdmin('principal', this.value)">
+                <button type="button" class="btn-lista-anterior" id="anterior-principal" onclick="usarListaAnterior('principal')" hidden>Usar a lista da liga passada</button>
                 <div id="lista-principal" class="membros-lista-admin"></div>
                 <div class="admin-actions">
                     <button class="btn-salvar" onclick="salvarConvocacao('principal')"><i data-ic="salvar"></i> Salvar</button>
@@ -1261,6 +1293,7 @@
                 </select>
                 <p class="contador-admin">Selecionados: <span id="count-cla2">0</span></p>
                 <input type="search" class="busca-admin" placeholder="Buscar membro..." oninput="filtrarAdmin('cla2', this.value)">
+                <button type="button" class="btn-lista-anterior" id="anterior-cla2" onclick="usarListaAnterior('cla2')" hidden>Usar a lista da liga passada</button>
                 <div id="lista-cla2" class="membros-lista-admin"></div>
                 <div class="admin-actions">
                     <button class="btn-salvar" onclick="salvarConvocacao('cla2')"><i data-ic="salvar"></i> Salvar</button>
@@ -1279,6 +1312,7 @@
                 </select>
                 <p class="contador-admin">Selecionados: <span id="count-cla3">0</span></p>
                 <input type="search" class="busca-admin" placeholder="Buscar membro..." oninput="filtrarAdmin('cla3', this.value)">
+                <button type="button" class="btn-lista-anterior" id="anterior-cla3" onclick="usarListaAnterior('cla3')" hidden>Usar a lista da liga passada</button>
                 <div id="lista-cla3" class="membros-lista-admin"></div>
                 <div class="admin-actions">
                     <button class="btn-salvar" onclick="salvarConvocacao('cla3')"><i data-ic="salvar"></i> Salvar</button>
@@ -1296,6 +1330,7 @@
                 </select>
                 <p class="contador-admin">Selecionados: <span id="count-parceiro">0</span></p>
                 <input type="search" class="busca-admin" placeholder="Buscar membro..." oninput="filtrarAdmin('parceiro', this.value)">
+                <button type="button" class="btn-lista-anterior" id="anterior-parceiro" onclick="usarListaAnterior('parceiro')" hidden>Usar a lista da liga passada</button>
                 <div id="lista-parceiro" class="membros-lista-admin"></div>
                 <div class="admin-actions">
                     <button class="btn-salvar" onclick="salvarConvocacao('parceiro')"><i data-ic="salvar"></i> Salvar</button>
@@ -1332,6 +1367,7 @@
         let todosMembrosBanco = [];
         let membrosAdmin = [];          // lista de convocação: todos os membros da família
         let selecaoAdmin = { principal: [], cla2: [], cla3: [], parceiro: [] };
+        let listaAnterior = {};         // cla -> tags da liga passada (só até salvar a lista nova)
         let adminSenha = '';
 
         // ============================================================
@@ -1351,25 +1387,48 @@
             if (e) e.target.classList.add('active');
             else document.querySelector(`.tab-btn[onclick*="'${cla}'"]`)?.classList.add('active');
 
-            const container = document.getElementById('containerListas');
-            const tamanhoInfo = document.getElementById('tamanhoInfo');
-            const linkContainer = document.getElementById('containerLink');
-
-            container.innerHTML = '<p style="text-align:center;opacity:0.6;">Carregando...</p>';
+            document.getElementById('containerListas').innerHTML = '<p style="text-align:center;opacity:0.6;">Carregando...</p>';
+            document.getElementById('tamanhoInfo').textContent = '';
+            document.getElementById('infoPosLista').hidden = true;
 
             aplicarSecao();
-            carregarGuerrasLiga(cla);
+            await atualizarCla(cla);
+        }
+
+        function atualizarCla(cla) {
+            return carregarConvocacao(cla, carregarGuerrasLiga(cla));
+        }
+
+        async function carregarConvocacao(cla, ligaPromessa) {
+            const container = document.getElementById('containerListas');
+            const tamanhoInfo = document.getElementById('tamanhoInfo');
+            const infoPosLista = document.getElementById('infoPosLista');
 
             try {
-                const resp = await fetch(`${BACKEND_URL}/cwl/${cla}`, { headers: HEADERS });
+                const [resp, liga] = await Promise.all([
+                    fetch(`${BACKEND_URL}/cwl/${cla}`, { headers: HEADERS }),
+                    ligaPromessa
+                ]);
+                if (!resp.ok) throw new Error(`Falha na API: ${resp.status}`);
                 const dados = await resp.json();
+                const publicada = dados.membros?.length > 0 && !(await listaDaLigaPassada(cla, dados, liga));
 
-                if (!dados.membros || dados.membros.length === 0) {
-                    container.innerHTML = '<p style="text-align:center;opacity:0.6;grid-column:1/-1;">Convocação não publicada ainda.</p>';
+                // O usuário pode ter trocado de clã enquanto carregava
+                if (cla !== claAtivo) return;
+
+                infoPosLista.hidden = !publicada;
+                if (!publicada) {
                     tamanhoInfo.textContent = '';
-                } else {
-                    tamanhoInfo.textContent = `Lista de ${dados.tamanho} membros • ${dados.membros.length} convocados`;
-                    container.innerHTML = dados.membros.map((m, i) => `
+                    container.innerHTML = `
+                <p class="liga-vazio convocacao-aviso">
+                    <b>A convocação ainda não saiu</b>
+                    A lista do ${nomesCla[cla]} para a próxima liga aparece aqui assim que a liderança publicar.
+                </p>`;
+                    return;
+                }
+
+                tamanhoInfo.textContent = `Lista de ${dados.tamanho} membros • ${dados.membros.length} convocados`;
+                container.innerHTML = dados.membros.map((m, i) => `
                 <div class="nome-card" onclick="abrirPerfil('${esc(m.tag)}')">
                     <span class="num">${i + 1}</span>
                     <div class="nome-info">
@@ -1378,12 +1437,40 @@
                     </div>
                 </div>
             `).join('');
-                }
-
-                linkContainer.innerHTML = `<a href="${linksCla[cla]}" target="_blank" class="link-cla">Entrar no ${nomesCla[cla]} agora</a>`;
+                document.getElementById('containerLink').innerHTML =
+                    `<a href="${linksCla[cla]}" target="_blank" class="link-cla">Entrar no ${nomesCla[cla]} agora</a>`;
             } catch (err) {
-                container.innerHTML = '<p style="text-align:center;opacity:0.6;grid-column:1/-1;">Nenhuma convocação ativa no momento.</p>';
+                console.error('Convocação indisponível:', err.message);
+                if (cla !== claAtivo) return;
+                tamanhoInfo.textContent = '';
+                infoPosLista.hidden = true;
+                container.innerHTML = '<p class="liga-vazio convocacao-aviso">Não foi possível carregar a convocação agora. Tenta recarregar a página em instantes.</p>';
             }
+        }
+
+        // A convocação salva fica no servidor até alguém salvar outra. Se ela foi salva antes
+        // do fim da última liga do clã, é a lista da liga que já passou.
+        async function listaDaLigaPassada(cla, dados, liga) {
+            if (!dados.atualizadoEm) return false;
+            const fim = await fimDaUltimaLiga(cla, liga);
+            return !!fim && new Date(dados.atualizadoEm) < fim;
+        }
+
+        // null = liga rolando, ou não deu pra saber (aí a lista aparece normalmente)
+        async function fimDaUltimaLiga(cla, liga) {
+            if (!liga) return null;
+            if (liga.emLiga) return liga.estado === 'ended' ? fimDasRodadas(liga) : null;
+            const ultima = (await obterHistoricoLiga()).find(t => t.clas.some(c => c.cla === cla));
+            if (!ultima) return null;
+            try {
+                const r = await fetch(`${BACKEND_URL}/liga/historico/${ultima.temporada}/${cla}`, { headers: HEADERS });
+                return r.ok ? fimDasRodadas(await r.json()) : null;
+            } catch (_) { return null; }
+        }
+
+        function fimDasRodadas(liga) {
+            const fins = (liga.rodadas || []).map(r => parseDataCoC(r.fim)).filter(Boolean);
+            return fins.length ? new Date(Math.max(...fins)) : null;
         }
 
         // ============================================================
@@ -1675,7 +1762,8 @@
         // SEÇÕES DA PÁGINA
         // ============================================================
         // Rodadas, Grupo e Jogadores só aparecem quando o clã está em liga.
-        // Sem escolha do usuário: abre em Rodadas durante a liga e em Convocação fora dela.
+        // Sem escolha do usuário: abre em Rodadas durante a liga e em Convocação fora dela
+        // (liga encerrada conta como fora: os resultados ficam em Temporadas anteriores).
         const SECOES = ['rodadas', 'grupo', 'jogadores', 'convocacao', 'historico'];
         let secaoEscolhida = SECOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : null;
         const ligaAtivaPorCla = {};                      // cla -> true/false (undefined = carregando)
@@ -1705,12 +1793,13 @@
             b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
         });
 
+        // Devolve os dados da liga (null se não deu pra carregar)
         async function carregarGuerrasLiga(cla) {
             const status = document.getElementById('ligaStatus');
             const alvoRodadas = document.getElementById('ligaRodadas');
             const alvoGrupo = document.getElementById('ligaGrupo');
             const alvoJogadores = document.getElementById('ligaJogadores');
-            if (!alvoRodadas) return;
+            if (!alvoRodadas) return null;
 
             try {
                 const resp = await fetch(`${BACKEND_URL}/liga/guerras/${cla}`, { headers: HEADERS });
@@ -1718,7 +1807,7 @@
                 const liga = await resp.json();
 
                 // O usuário pode ter trocado de aba enquanto carregava
-                if (cla !== claAtivo) return;
+                if (cla !== claAtivo) return liga;
 
                 temporadaAoVivo[cla] = liga.emLiga && liga.estado !== 'ended' ? liga.temporada : null;
                 carregarHistoricoLiga(cla);
@@ -1729,15 +1818,19 @@
                         ? `O histórico de guerra do ${nomesCla[cla]} está privado no jogo, então não dá para mostrar as guerras da liga.`
                         : `O ${nomesCla[cla]} não está em Liga no momento. Os resultados aparecem aqui assim que a próxima começar.`;
                     aplicarSecao();
-                    return;
+                    return liga;
+                }
+
+                const temporadaTxt = nomeTemporada(liga.temporada);
+                if (liga.estado === 'ended') {
+                    ligaAtivaPorCla[cla] = false;
+                    status.innerHTML = `<b>Liga de ${temporadaTxt} encerrada</b> · resultados em Temporadas anteriores`;
+                    aplicarSecao();
+                    return liga;
                 }
                 ligaAtivaPorCla[cla] = true;
 
-                const [ano, mes] = (liga.temporada || '').split('-');
-                const temporadaTxt = mes ? `${nomesMesesLiga[parseInt(mes, 10) - 1]} ${ano}` : '';
-                const sub = liga.estado === 'ended'
-                    ? `Temporada ${temporadaTxt} · Liga encerrada`
-                    : `Temporada ${temporadaTxt}${liga.rodadaAtual ? ` · Rodada ${liga.rodadaAtual} de ${liga.totalRodadas}` : ''}`;
+                const sub = `Temporada ${temporadaTxt}${liga.rodadaAtual ? ` · Rodada ${liga.rodadaAtual} de ${liga.totalRodadas}` : ''}`;
                 const hora = new Date(liga.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
                 status.innerHTML = `<b>${sub}</b> · atualizado às ${hora}`;
@@ -1769,10 +1862,11 @@
                 });
 
                 aplicarSecao();
+                return liga;
 
             } catch (err) {
                 console.error('Guerras da liga indisponíveis:', err.message);
-                if (cla !== claAtivo) return;
+                if (cla !== claAtivo) return null;
                 carregarHistoricoLiga(cla);
                 // Sem saber se tem liga: mantém as seções e avisa em Rodadas
                 status.textContent = 'Não foi possível carregar a liga agora. Tenta recarregar a página em instantes.';
@@ -1781,6 +1875,7 @@
                 alvoGrupo.innerHTML = aviso;
                 alvoJogadores.innerHTML = aviso;
                 aplicarSecao();
+                return null;
             }
         }
 
@@ -1796,15 +1891,20 @@
             return mes ? `${nomesMesesLiga[parseInt(mes, 10) - 1]} ${ano}` : t;
         }
 
-        async function carregarHistoricoLiga(cla) {
-            const alvo = document.getElementById('historicoLigaConteudo');
-            if (!alvo) return;
+        async function obterHistoricoLiga() {
             if (!historicoLista) {
                 try {
                     const r = await fetch(`${BACKEND_URL}/liga/historico`, { headers: HEADERS });
                     historicoLista = r.ok ? await r.json() : [];
                 } catch (_) { historicoLista = []; }
             }
+            return historicoLista;
+        }
+
+        async function carregarHistoricoLiga(cla) {
+            const alvo = document.getElementById('historicoLigaConteudo');
+            if (!alvo) return;
+            await obterHistoricoLiga();
             if (cla !== claAtivo) return;
 
             // Só temporadas já encerradas (a que está rolando aparece em "Guerras da Liga")
@@ -1857,7 +1957,7 @@
         }
 
         // Atualiza sozinho a cada 5 minutos enquanto a página está aberta
-        setInterval(() => carregarGuerrasLiga(claAtivo), 5 * 60 * 1000);
+        setInterval(() => atualizarCla(claAtivo), 5 * 60 * 1000);
 
         // ============================================================
         // MODAL DE PERFIL
@@ -1942,6 +2042,7 @@
       // Todos os membros dos 3 clãs da família + o parceiro TOP 1 BR (a galera troca de clã toda hora,
       // então qualquer um pode ser convocado pra qualquer liga)
       const ROTULO_CLA = { principal: 'BR 1', cla2: 'BR 2', cla3: 'BR 3', parceiro: 'TOP 1' };
+      const CLAS_ADMIN = Object.keys(ROTULO_CLA);
       async function carregarTodosMembros() {
     try {
         const resp = await fetch(`${BACKEND_URL}/membros-familia`, { headers: HEADERS });
@@ -2006,11 +2107,19 @@
         }
 
         async function carregarConvocacoesAdmin() {
-            for (const cla of ['principal', 'cla2', 'cla3', 'parceiro']) {
+            await Promise.all(CLAS_ADMIN.map(async cla => {
                 try {
-                    const resp = await fetch(`${BACKEND_URL}/cwl/${cla}`, { headers: HEADERS });
-                    const dados = await resp.json();
-                    selecaoAdmin[cla] = dados.membros ? dados.membros.map(m => m.tag) : [];
+                    const [dados, liga] = await Promise.all([
+                        fetch(`${BACKEND_URL}/cwl/${cla}`, { headers: HEADERS }).then(r => r.json()),
+                        fetch(`${BACKEND_URL}/liga/guerras/${cla}`, { headers: HEADERS })
+                            .then(r => r.ok ? r.json() : null).catch(() => null)
+                    ]);
+                    const tags = dados.membros ? dados.membros.map(m => m.tag) : [];
+                    // Lista da liga que já passou: começa em branco, senão todo mundo
+                    // já apareceria ocupado. Dá pra trazer de volta com um botão.
+                    const passada = tags.length > 0 && await listaDaLigaPassada(cla, dados, liga);
+                    selecaoAdmin[cla] = passada ? [] : tags;
+                    listaAnterior[cla] = passada ? tags : [];
                     for (const m of dados.membros || []) {
                         if (!membrosAdmin.some(x => x.tag === m.tag)) {
                             membrosAdmin.push({ tag: m.tag, nome: m.nome, cv: m.cv, cla: 'fora' });
@@ -2020,42 +2129,57 @@
                         document.getElementById(`tamanho-${cla}`).value = dados.tamanho;
                     }
                 } catch (e) { }
-            }
+            }));
             renderizarListasAdmin();
         }
 
-        function renderizarListasAdmin() {
-            for (const cla of ['principal', 'cla2', 'cla3', 'parceiro']) {
-                const container = document.getElementById(`lista-${cla}`);
-                if (!container) continue;
-
-                container.innerHTML = membrosAdmin.map(m => {
-                    const selecionado = selecaoAdmin[cla].includes(m.tag);
-                    return `
-            <div class="membro-admin-item ${selecionado ? 'selecionado' : ''}" data-nome="${esc(m.nome).toLowerCase()}" onclick="toggleMembro('${cla}', '${m.tag}', this)">
-                <div class="membro-check">${selecionado ? '✓' : ''}</div>
-                <span class="membro-nome-admin">${esc(m.nome)}${htmlFicha(m.tag)}</span>
-                ${m.cla ? `<span class="membro-cla-admin">${m.cla === 'fora' ? 'saiu' : m.cla}</span>` : ''}
-                <span class="membro-cv-admin">CV ${m.cv}</span>
-            </div>`;
-                }).join('');
-
-                atualizarContador(cla);
-            }
+        // Clã em que o jogador já foi marcado, fora o que está sendo montado
+        function outroClaDoMembro(cla, tag) {
+            return CLAS_ADMIN.find(c => c !== cla && selecaoAdmin[c].includes(tag));
         }
 
-        function toggleMembro(cla, tag, el) {
-            const idx = selecaoAdmin[cla].indexOf(tag);
-            if (idx === -1) {
-                selecaoAdmin[cla].push(tag);
-                el.classList.add('selecionado');
-                el.querySelector('.membro-check').textContent = '✓';
-            } else {
-                selecaoAdmin[cla].splice(idx, 1);
-                el.classList.remove('selecionado');
-                el.querySelector('.membro-check').textContent = '';
-            }
+        function renderizarListasAdmin() {
+            CLAS_ADMIN.forEach(renderizarListaAdmin);
+        }
+
+        function renderizarListaAdmin(cla) {
+            const container = document.getElementById(`lista-${cla}`);
+            if (!container) return;
+
+            container.innerHTML = membrosAdmin.map(m => {
+                const selecionado = selecaoAdmin[cla].includes(m.tag);
+                const outro = outroClaDoMembro(cla, m.tag);
+                const ocupado = outro && !selecionado;
+                return `
+            <div class="membro-admin-item ${selecionado ? 'selecionado' : ''} ${ocupado ? 'ocupado' : ''}" data-nome="${esc(m.nome).toLowerCase()}"
+                ${ocupado ? 'aria-disabled="true"' : `onclick="toggleMembro('${cla}', '${m.tag}')"`}>
+                <div class="membro-check">${selecionado ? '✓' : ''}</div>
+                <span class="membro-nome-admin">${esc(m.nome)}${htmlFicha(m.tag)}</span>
+                ${outro ? `<span class="membro-ocupado">na lista ${ROTULO_CLA[outro]}</span>` : ''}
+                ${m.cla && !outro ? `<span class="membro-cla-admin">${m.cla === 'fora' ? 'saiu' : m.cla}</span>` : ''}
+                <span class="membro-cv-admin">CV ${m.cv}</span>
+            </div>`;
+            }).join('');
+
+            document.getElementById(`anterior-${cla}`).hidden = !listaAnterior[cla]?.length;
+            filtrarAdmin(cla, document.querySelector(`#admin-${cla} .busca-admin`).value);
             atualizarContador(cla);
+        }
+
+        function toggleMembro(cla, tag) {
+            const idx = selecaoAdmin[cla].indexOf(tag);
+            if (idx !== -1) selecaoAdmin[cla].splice(idx, 1);
+            else if (!outroClaDoMembro(cla, tag)) selecaoAdmin[cla].push(tag);
+            renderizarListasAdmin();
+        }
+
+        // Marca quem jogou a liga passada, menos quem já foi pra lista de outro clã
+        function usarListaAnterior(cla) {
+            for (const tag of listaAnterior[cla]) {
+                if (!selecaoAdmin[cla].includes(tag) && !outroClaDoMembro(cla, tag)) selecaoAdmin[cla].push(tag);
+            }
+            listaAnterior[cla] = [];
+            renderizarListasAdmin();
         }
 
         function atualizarContador(cla) {
@@ -2083,6 +2207,8 @@
                 const data = await resp.json();
 
                 if (resp.ok) {
+                    listaAnterior[cla] = [];
+                    document.getElementById(`anterior-${cla}`).hidden = true;
                     msg.className = 'admin-msg sucesso';
                     msg.textContent = `✅ ${data.mensagem}`;
                     mostrarLista(null, claAtivo);
